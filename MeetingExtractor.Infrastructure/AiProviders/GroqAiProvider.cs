@@ -20,7 +20,7 @@ public class GroqAiProvider : IAiProvider
 
     public async Task<string> GenerateReplyAsync(string prompt)
     {
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(HttpClientName);
 
         var requestBody = new
         {
@@ -30,11 +30,6 @@ public class GroqAiProvider : IAiProvider
                 new { role = "user", content = prompt }
             }
         };
-
-        var jsonContent = new StringContent(
-            JsonSerializer.Serialize(requestBody),
-            Encoding.UTF8,
-            "application/json");
 
         using var response = await client.PostAsJsonAsync("v1/chat/completions", requestBody);
         response.EnsureSuccessStatusCode();

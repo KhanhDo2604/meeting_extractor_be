@@ -18,16 +18,17 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
-        var aiSettings = configuration.GetSection(AiSettings.SectionName).Get<AiSettings>() ?? new AiSettings();
 
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' is not configured. Set it with dotnet user-secrets.");
         }
+        var aiSettings = configuration.GetSection(AiSettings.SectionName).Get<AiSettings>() ?? new AiSettings();
 
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 
+        services.Configure<AiSettings>(configuration.GetSection(AiSettings.SectionName));
         services.AddHttpClient();
 
         switch (aiSettings.Provider)
@@ -45,6 +46,7 @@ public static class DependencyInjection
                     client.Timeout = TimeSpan.FromSeconds(60);
                     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", aiSettings.GroqApiKey);
                 });
+
                 services.AddScoped<IAiProvider, GroqAiProvider>();
                 break;
 

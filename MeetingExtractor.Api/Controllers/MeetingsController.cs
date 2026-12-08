@@ -1,24 +1,19 @@
-﻿using MeetingExtractor.Application.Interfaces;
-using MeetingExtractor.Domain.Entities;
-using MeetingExtractor.Domain.Enums;
-using MeetingExtractor.Infrastructure.Persistence;
+﻿using MeetingExtractor.Infrastructure.Persistence;
 using MeetingExtractor.Application.Meetings;
 
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using Hangfire;
 using Path = System.IO.Path;
+using MeetingExtractor.Application.DTOs;
 
 namespace MeetingExtractor.Api.Controllers;
 
 // DTO
 public class CreateMeetingRequest
 {
-    [Required(ErrorMessage = "Title can not be empty")]
-    [MinLength(3, ErrorMessage = "Title must have at least 3 characters")]
-    [MaxLength(200, ErrorMessage = "Title must not over 200 characters")]
+    [Required]
+    [StringLength(MeetingService.TitleMaxLength, MinimumLength = MeetingService.TitleMinLength)]
     public string Title { get; set; } = string.Empty;
 }
 
@@ -29,49 +24,36 @@ public class MeetingsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IBackgroundJobClient _backgroundJobClient;
+    private readonly IMeetingService _meetingService;
 
     public MeetingsController(
         ApplicationDbContext context,
-        IBackgroundJobClient backgroundJobClient)
+        IBackgroundJobClient backgroundJobClient,
+        IMeetingService meetingService)
     {
+        _meetingService = meetingService;
         _context = context;
         _backgroundJobClient = backgroundJobClient;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<ActionResult<List<MeetingSummaryDto>>> GetAll()
     {
-        var meetings = await _context.Meetings.ToListAsync();
-        return Ok(meetings);
+        return await _meetingService.GetAllAsync();
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(Guid id)
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<MeetingDetailDto>> GetById(Guid id)
     {
-        var meeting = await _context.Meetings.FindAsync(id);
-
-        if (meeting is null)
-        {
-            return NotFound();
-        }
-
-        return Ok(meeting);
+        var meeting = await _meetingService.GetByIdAsync(id);
+        return meeting is null ? NotFound() : meeting;
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateMeetingRequest request)
+    public async Task<ActionResult<MeetingDetailDto>> Create([FromBody] CreateMeetingRequest request)
     {
-        var meeting = new Meeting
-        {
-            Id = Guid.NewGuid(),
-            Title = request.Title,
-            Status = MeetingStatus.Pending,
-        };
-
-        _context.Meetings.Add(meeting);
-        await _context.SaveChangesAsync();
-
-        return Ok(meeting);
+        var meeting = await _meetingService.CreateAsync(request.Title);
+        return CreatedAtAction(nameof(GetById), new { id = meeting.Id }, meeting);
     }
 
     [HttpPost("{id}/audio")]

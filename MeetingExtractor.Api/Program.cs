@@ -1,7 +1,10 @@
 using Hangfire;
 using Hangfire.PostgreSql;
 using MeetingExtractor.Infrastructure;
+using MeetingExtractor.Application;
 using Path = System.IO.Path;
+using MeetingExtractor.Application.common;
+using MeetingExtractor.Api.ErrorHandling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +18,8 @@ builder.Services.AddControllers()
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+builder.Services.AddApplicationServices();
 
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
@@ -31,7 +36,12 @@ builder.Services
     .AddSubscriptionType<MeetingExtractor.Api.GraphQL.Subscription>()
     .AddInMemorySubscriptions();
 
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AppValidationExceptionHandler>();
+
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {

@@ -68,8 +68,6 @@ public static class DependencyInjection
 
         services.AddScoped<IMeetingRepository, MeetingRepository>();
 
-        services.AddScoped<IMeetingProcessingService, MeetingProcessingService>();
-
         services.AddScoped<IMeetingEventPublisher, MeetingEventPublisher>();
         return services;
     }

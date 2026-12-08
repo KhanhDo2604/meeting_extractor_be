@@ -1,19 +1,20 @@
-﻿using MeetingExtractor.Domain.Entities;
+﻿using MeetingExtractor.Application.DTOs;
+using MeetingExtractor.Application.Meetings;
+using MeetingExtractor.Domain.Entities;
 using MeetingExtractor.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace MeetingExtractor.Api.GraphQL;
+
 public class Query
 {
-    public async Task<List<Meeting>> GetMeetings([Service] ApplicationDbContext context)
+    public Task<List<MeetingSummaryDto>> GetMeetings([Service] IMeetingService meetingService)
     {
-        return await context.Meetings.ToListAsync();
+        return meetingService.GetAllAsync();
     }
 
-    public async Task<Meeting?> GetMeetingById([Service] ApplicationDbContext context, Guid id)
+    public Task<MeetingDetailDto?> GetMeetingById([Service] IMeetingService meetingService, Guid id)
     {
-        return await context.Meetings
-            .Include(m => m.ActionItems)
-            .FirstOrDefaultAsync(m => m.Id == id);
+        return meetingService.GetByIdAsync(id);
     }
 }

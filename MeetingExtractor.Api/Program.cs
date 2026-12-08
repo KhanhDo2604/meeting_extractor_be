@@ -34,7 +34,8 @@ builder.Services
     .AddQueryType<MeetingExtractor.Api.GraphQL.Query>()
     .AddMutationType<MeetingExtractor.Api.GraphQL.Mutation>()
     .AddSubscriptionType<MeetingExtractor.Api.GraphQL.Subscription>()
-    .AddInMemorySubscriptions();
+    .AddInMemorySubscriptions()
+    .AddErrorFilter<AppValidationErrorFilter>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppValidationExceptionHandler>();

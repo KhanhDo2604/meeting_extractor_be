@@ -6,7 +6,7 @@ namespace MeetingExtractor.Domain.Entities
     {
         public Guid Id { get; set; }
         public string Title { get; set; } = string.Empty;
-        public string? AudioUrl { get; set; }
+        public string? AudioStorageKey { get; set; }
         public string? Transcript { get; set; }
         public string? Summary { get; set; }
         public MeetingStatus Status { get; set; } = MeetingStatus.Pending;

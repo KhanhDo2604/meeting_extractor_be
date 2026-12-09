@@ -17,7 +17,7 @@ public static class MeetingMappings
             meeting.Title,
             meeting.Status,
             meeting.CreatedAt,
-            HasAudio: meeting.AudioUrl is not null,
+            HasAudio: meeting.AudioStorageKey is not null,
             meeting.Transcript,
             meeting.Summary,
             meeting.ActionItems.Select(item => item.ToDto()).ToList());

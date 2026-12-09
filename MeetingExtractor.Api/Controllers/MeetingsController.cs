@@ -1,10 +1,8 @@
-﻿using MeetingExtractor.Infrastructure.Persistence;
-using MeetingExtractor.Application.Meetings;
+﻿using MeetingExtractor.Application.Meetings;
 
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 using Hangfire;
-using Path = System.IO.Path;
 using MeetingExtractor.Application.DTOs;
 
 namespace MeetingExtractor.Api.Controllers;
@@ -22,18 +20,12 @@ public class CreateMeetingRequest
 [Route("api/[controller]")]
 public class MeetingsController : ControllerBase
 {
-    private readonly ApplicationDbContext _context;
-    private readonly IBackgroundJobClient _backgroundJobClient;
     private readonly IMeetingService _meetingService;
 
     public MeetingsController(
-        ApplicationDbContext context,
-        IBackgroundJobClient backgroundJobClient,
         IMeetingService meetingService)
     {
         _meetingService = meetingService;
-        _context = context;
-        _backgroundJobClient = backgroundJobClient;
     }
 
     [HttpGet]
@@ -56,38 +48,22 @@ public class MeetingsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = meeting.Id }, meeting);
     }
 
-    [HttpPost("{id}/audio")]
+    [HttpPost("{id:guid}/audio")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UploadAudio(Guid id, IFormFile audioFile)
+    [RequestSizeLimit(MeetingService.MaxAudioSizeBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MeetingService.MaxAudioSizeBytes)]
+    public async Task<ActionResult<MeetingDetailDto>> UploadAudio(
+    Guid id,
+    IFormFile audioFile,
+    CancellationToken cancellationToken)
     {
-        var meeting = await _context.Meetings.FindAsync(id);
+        await using var content = audioFile.OpenReadStream();
 
-        if (meeting is null)
-        {
-            return NotFound();
+        var meeting = await _meetingService.AttachAudioAsync(
+            id, content, audioFile.FileName, audioFile.Length, cancellationToken);
 
-        }
-
-        if (audioFile.Length == 0)
-            return BadRequest("Audio file is empty.");
-
-        var uploadsPath = Path.Combine(
-            Directory.GetCurrentDirectory(), "UploadedAudios");
-
-        var fileName = $"{meeting.Id}_{audioFile.FileName}";
-        var filePath = Path.Combine(uploadsPath, fileName);
-
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await audioFile.CopyToAsync(stream);
-        }
-
-        meeting.AudioUrl = filePath;
-        await _context.SaveChangesAsync();
-
-        _backgroundJobClient.Enqueue<IMeetingProcessingService>(
-            service => service.ProcessMeetingAudioAsync(meeting.Id));
-
-        return Accepted(new { meetingId = meeting.Id, status = "Pending" });
+        return meeting is null
+            ? NotFound()
+            : AcceptedAtAction(nameof(GetById), new { id }, meeting);
     }
 }

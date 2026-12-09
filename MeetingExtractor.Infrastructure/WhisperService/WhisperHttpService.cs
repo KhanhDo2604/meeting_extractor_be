@@ -2,8 +2,11 @@
 using System.Text.Json;
 
 namespace MeetingExtractor.Infrastructure.WhisperService;
+
 public class WhisperHttpService : IWhisperService
 {
+    public const string HttpClientName = "Whisper";
+
     private readonly IHttpClientFactory _httpClientFactory;
 
     public WhisperHttpService(IHttpClientFactory httpClientFactory)
@@ -11,22 +14,20 @@ public class WhisperHttpService : IWhisperService
         _httpClientFactory = httpClientFactory;
     }
 
-    public async Task<string> TranscribeAsync(string audioFilePath)
+    public async Task<string> TranscribeAsync(Stream audio, string fileName)
     {
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(HttpClientName);
 
         using var form = new MultipartFormDataContent();
-        using var fileStream = File.OpenRead(audioFilePath);
-        using var fileContent = new StreamContent(fileStream);
+        using var fileContent = new StreamContent(audio);
+        form.Add(fileContent, "audio_file", fileName);
 
-        form.Add(fileContent, "audio_file", Path.GetFileName(audioFilePath));
+        using var response = await client.PostAsync("transcribe", form);
+        response.EnsureSuccessStatusCode();
 
-        var response = await client.PostAsync("http://localhost:8000/transcribe", form);
-        var responseBody = await response.Content.ReadAsStringAsync();
+        await using var responseStream = await response.Content.ReadAsStreamAsync();
+        using var document = await JsonDocument.ParseAsync(responseStream);
 
-        using var document = JsonDocument.Parse(responseBody);
-        var transcript = document.RootElement.GetProperty("transcript").GetString();
-
-        return transcript ?? string.Empty;
+        return document.RootElement.GetProperty("transcript").GetString() ?? string.Empty;
     }
 }

@@ -5,6 +5,8 @@ using MeetingExtractor.Application;
 using Path = System.IO.Path;
 using MeetingExtractor.Application.common;
 using MeetingExtractor.Api.ErrorHandling;
+using MeetingExtractor.Application.Interfaces;
+using MeetingExtractor.Api.BackgroundJobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +39,8 @@ builder.Services
     .AddInMemorySubscriptions()
     .AddErrorFilter<AppValidationErrorFilter>();
 
+builder.Services.AddScoped<IMeetingProcessingQueue, HangfireMeetingProcessingQueue>();
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppValidationExceptionHandler>();
 
@@ -49,11 +53,11 @@ if (app.Environment.IsDevelopment())
     app.UseHangfireDashboard("/hangfire");
 }
 
-var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "UploadedAudios");
-if (!Directory.Exists(uploadsPath))
-{
-    Directory.CreateDirectory(uploadsPath);
-}
+// var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "UploadedAudios");
+// if (!Directory.Exists(uploadsPath))
+// {
+//     Directory.CreateDirectory(uploadsPath);
+// }
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

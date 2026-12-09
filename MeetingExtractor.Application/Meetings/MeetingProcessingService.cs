@@ -18,31 +18,40 @@ public class MeetingProcessingService : IMeetingProcessingService
     private readonly IAiProvider _aiProvider;
     private readonly IMeetingRepository _meetingRepository;
     private readonly IMeetingEventPublisher _eventPublisher;
+    private readonly IAudioStorage _audioStorage;
 
 
     public MeetingProcessingService(
         IWhisperService whisperService,
         IAiProvider aiProvider,
         IMeetingRepository meetingRepository,
-        IMeetingEventPublisher eventPublisher)
+        IMeetingEventPublisher eventPublisher,
+        IAudioStorage audioStorage)
     {
         _whisperService = whisperService;
         _aiProvider = aiProvider;
         _meetingRepository = meetingRepository;
         _eventPublisher = eventPublisher;
+        _audioStorage = audioStorage;
     }
 
     public async Task ProcessMeetingAudioAsync(Guid meetingId)
     {
         var meeting = await _meetingRepository.GetByIdAsync(meetingId);
-        if (meeting is null || meeting.AudioUrl is null)
+        if (meeting is null || meeting.AudioStorageKey is null)
             return;
 
         meeting.Status = MeetingStatus.Transcribing;
         await _meetingRepository.SaveChangesAsync();
         await _eventPublisher.PublishMeetingStatusChangedAsync(meeting);
 
-        var transcript = await _whisperService.TranscribeAsync(meeting.AudioUrl);
+        string transcript;
+        await using (var audio = _audioStorage.OpenRead(meeting.AudioStorageKey))
+        {
+            transcript = await _whisperService.TranscribeAsync(audio, Path.GetFileName(meeting.AudioStorageKey));
+        }
+        meeting.Transcript = transcript;
+
         meeting.Transcript = transcript;
         meeting.Status = MeetingStatus.Extracting;
         await _meetingRepository.SaveChangesAsync();

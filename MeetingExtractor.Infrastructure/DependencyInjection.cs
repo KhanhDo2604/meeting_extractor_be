@@ -41,23 +41,31 @@ public static class DependencyInjection
                         "AiSettings:GroqApiKey is not configured. Set it with dotnet user-secrets.");
                 }
 
-                services.AddHttpClient(GroqAiProvider.HttpClientName, client =>
+                services.AddHttpClient(AiHttpClientNames.Groq, client =>
                 {
                     client.BaseAddress = new Uri("https://api.groq.com/openai/");
                     client.Timeout = TimeSpan.FromSeconds(60);
                     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", aiSettings.GroqApiKey);
                 });
 
-                services.AddScoped<IAiProvider, GroqAiProvider>();
+                services.AddSingleton(new ChatCompletionsOptions(
+                    AiHttpClientNames.Groq,
+                    aiSettings.GroqModel,
+                    false
+                ));
                 break;
 
             case var provider when string.Equals(provider, "Ollama", StringComparison.OrdinalIgnoreCase):
-                services.AddHttpClient(OllamaAiProvider.HttpClientName, client =>
+                services.AddHttpClient(AiHttpClientNames.Groq, client =>
                 {
                     client.BaseAddress = new Uri(aiSettings.OllamaBaseUrl);
                     client.Timeout = TimeSpan.FromMinutes(5);
                 });
-                services.AddScoped<IAiProvider, OllamaAiProvider>();
+                services.AddSingleton(new ChatCompletionsOptions(
+                    AiHttpClientNames.Ollama,
+                    aiSettings.OllamaModel,
+                    true
+                ));
                 break;
 
             default:

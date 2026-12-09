@@ -1,7 +1,12 @@
 using Hangfire;
 using Hangfire.PostgreSql;
 using MeetingExtractor.Infrastructure;
+using MeetingExtractor.Application;
 using Path = System.IO.Path;
+using MeetingExtractor.Application.common;
+using MeetingExtractor.Api.ErrorHandling;
+using MeetingExtractor.Application.Interfaces;
+using MeetingExtractor.Api.BackgroundJobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +21,8 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddApplicationServices();
+
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 builder.Services.AddHangfire(config =>
@@ -29,20 +36,28 @@ builder.Services
     .AddQueryType<MeetingExtractor.Api.GraphQL.Query>()
     .AddMutationType<MeetingExtractor.Api.GraphQL.Mutation>()
     .AddSubscriptionType<MeetingExtractor.Api.GraphQL.Subscription>()
-    .AddInMemorySubscriptions();
+    .AddInMemorySubscriptions()
+    .AddErrorFilter<AppValidationErrorFilter>();
+
+builder.Services.AddScoped<IMeetingProcessingQueue, HangfireMeetingProcessingQueue>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AppValidationExceptionHandler>();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseHangfireDashboard("/hangfire");
 }
 
-var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "UploadedAudios");
-if (!Directory.Exists(uploadsPath))
-{
-    Directory.CreateDirectory(uploadsPath);
-}
+// var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "UploadedAudios");
+// if (!Directory.Exists(uploadsPath))
+// {
+//     Directory.CreateDirectory(uploadsPath);
+// }
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

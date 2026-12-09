@@ -13,6 +13,16 @@ namespace MeetingExtractor.Infrastructure.Persistence.Repositories
             _context = context;
         }
 
+        public void Add(Meeting meeting)
+        {
+            _context.Meetings.Add(meeting);
+        }
+
+        public async Task<List<Meeting>> GetAllAsync()
+        {
+            return await _context.Meetings.AsNoTracking().OrderByDescending(m => m.CreatedAt).ToListAsync();
+        }
+
         public async Task<Meeting?> GetByIdAsync(Guid id)
         {
             return await _context.Meetings
